@@ -21,3 +21,6 @@ build/
 # IDE
 .idea/
 .vscode/
+
+# CaféIQ datasets - keep raw and processed data local
+data/
