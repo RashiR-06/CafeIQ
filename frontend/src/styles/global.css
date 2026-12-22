@@ -1,0 +1,118 @@
+/*
+ * CaféIQ Global Styles
+ * Loads design tokens, resets browser defaults, and sets up base layout & typography.
+ */
+
+@import './tokens.css';
+
+/* 1. Box sizing and minimal reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+ul,
+ol {
+  margin: 0;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* 2. Global body styling */
+html {
+  font-size: 16px;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 3. Global typography defaults */
+h1,
+h2,
+h3,
+h4 {
+  color: var(--color-espresso);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+
+h2 {
+  font-size: var(--text-xl);
+}
+
+h3 {
+  font-size: var(--text-lg);
+}
+
+p {
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-coffee);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  background-color: var(--color-latte);
+  color: var(--color-espresso);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+/* 4. Full-width responsive root layout */
+#root {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Slightly scale down root typography on smaller screens */
+@media (max-width: 768px) {
+  h1 {
+    font-size: 1.625rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}

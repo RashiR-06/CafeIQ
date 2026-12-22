@@ -1,0 +1,59 @@
+/*
+ * CaféIQ Design Tokens
+ * Reusable CSS variables for the warm beige, cream and coffee-brown theme.
+ * Defined on :root so every component in the app can reference them via var(--name).
+ */
+
+:root {
+  /* Core brand palette */
+  --color-bg: #F5EFE6;
+  --color-surface: #FFFFFF;
+  --color-latte: #E6D5C3;
+  --color-mocha: #B99A7C;
+  --color-coffee: #795548;
+  --color-espresso: #352820;
+
+  /* Text colors */
+  --color-text: var(--color-espresso);
+  --color-text-muted: #6F5E53;
+  --color-text-inverse: #FFFFFF;
+
+  /* Borders */
+  --color-border: var(--color-latte);
+  --color-border-strong: #D4BFA8;
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.5rem;     /* 24px */
+  --text-2xl: 2rem;      /* 32px */
+
+  --line-height-base: 1.5;
+  --line-height-tight: 1.25;
+
+  /* Spacing scale (4px base unit) */
+  --space-1: 0.25rem;    /* 4px */
+  --space-2: 0.5rem;     /* 8px */
+  --space-3: 0.75rem;    /* 12px */
+  --space-4: 1rem;       /* 16px */
+  --space-5: 1.25rem;    /* 20px */
+  --space-6: 1.5rem;     /* 24px */
+  --space-8: 2rem;       /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+
+  /* Border radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* Warm shadows (espresso-tinted instead of harsh black) */
+  --shadow-sm: 0 1px 2px rgba(53, 40, 32, 0.06);
+  --shadow-md: 0 4px 12px rgba(53, 40, 32, 0.08);
+  --shadow-lg: 0 10px 24px rgba(53, 40, 32, 0.12);
+}

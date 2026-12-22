@@ -1,0 +1,103 @@
+.topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.topbar-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.topbar-title {
+  color: var(--color-espresso);
+  letter-spacing: -0.02em;
+}
+
+.topbar-subtitle {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Filter controls */
+.topbar-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.filter-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.filter-select {
+  min-width: 156px;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-surface);
+  color: var(--color-coffee);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-coffee) 50%),
+    linear-gradient(135deg, var(--color-coffee) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: var(--space-8);
+}
+
+.filter-select:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+/* Tablet: stack heading and filters vertically */
+@media (max-width: 1024px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-5) var(--space-6);
+    gap: var(--space-4);
+  }
+}
+
+/* Mobile: let filters share the row evenly or wrap cleanly */
+@media (max-width: 600px) {
+  .topbar {
+    padding: var(--space-4);
+  }
+
+  .topbar-filters {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    flex: 1 1 140px;
+  }
+
+  .filter-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
