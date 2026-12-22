@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Sidebar from './components/layout/Sidebar'
 import TopBar from './components/layout/TopBar'
 import AiAssistant from './components/assistant/AiAssistant'
+import ReportsPage from './components/reports/ReportsPage'
 import KpiGrid from './components/dashboard/KpiGrid'
 import RevenueTrendChart from './components/charts/RevenueTrendChart'
 import CategoryBreakdownChart from './components/charts/CategoryBreakdownChart'
@@ -274,6 +275,17 @@ function App() {
   const hasActiveFilter = dateRange !== 'all' || selectedOutlet !== 'all'
   const dateLabel = DATE_RANGE_LABELS[dateRange] || 'All Time'
   const outletLabel = selectedOutlet === 'all' ? 'All Outlets' : selectedOutlet
+  const resolvedFilterBounds = resolveDateFilter(
+    dateRange,
+    datasetMeta.latestDate,
+    datasetMeta.earliestDate
+  )
+  const exportFilters = {
+    outlet: selectedOutlet !== 'all' ? selectedOutlet : undefined,
+    start_date: resolvedFilterBounds.start_date,
+    end_date: resolvedFilterBounds.end_date,
+  }
+  const reportDateRangeLabel = activeDateRangeLabel || dateLabel
 
   return (
     <div className="app-shell">
@@ -285,6 +297,28 @@ function App() {
         <AiAssistant
           messages={assistantMessages}
           onMessagesChange={setAssistantMessages}
+        />
+      ) : activeView === 'reports' ? (
+        <ReportsPage
+          summary={dashboardData.summary}
+          categories={dashboardData.categories}
+          outlets={dashboardData.outlets}
+          items={dashboardData.items}
+          trends={dashboardData.trends}
+          trendPeriod={dashboardData.trendPeriod}
+          dateRange={dateRange}
+          onDateRangeChange={handleDateRangeChange}
+          selectedOutlet={selectedOutlet}
+          onOutletChange={handleOutletChange}
+          availableOutlets={datasetMeta.outlets}
+          dateBoundsReady={Boolean(datasetMeta.latestDate)}
+          onResetFilters={handleResetFilters}
+          outletLabel={outletLabel}
+          dateRangeLabel={reportDateRangeLabel}
+          exportFilters={exportFilters}
+          loading={loading}
+          errors={errors}
+          onRetry={handleRetry}
         />
       ) : (
         <div className="app-main">

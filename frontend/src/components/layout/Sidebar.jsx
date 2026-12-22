@@ -3,6 +3,7 @@ import './Sidebar.css'
 // Navigation items kept in an array so adding or reordering links is a one-line change.
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', enabled: true },
+  { id: 'reports', label: 'Reports & Insights', enabled: true },
   { id: 'outlets', label: 'Outlets', enabled: false },
   { id: 'menu', label: 'Menu & Items', enabled: false },
   { id: 'assistant', label: 'AI Assistant', enabled: true },
