@@ -27,10 +27,15 @@ def resolve_period(period: str) -> tuple[date, date]:
 def get_outlet_revenue(outlet: str, period: str) -> dict:
     """Calculate revenue for a valid outlet during a specified period."""
 
+    from fastapi import HTTPException
+
     from backend.main import _get_filtered_sales_data, _load_sales_or_500
 
     outlet = outlet.strip()
-    all_sales = _load_sales_or_500()
+    try:
+        all_sales = _load_sales_or_500()
+    except HTTPException as exc:
+        return {"error": str(exc.detail) if exc.detail else "Sales dataset is unavailable."}
 
     valid_outlets = (
         all_sales["outlet"]
@@ -46,13 +51,22 @@ def get_outlet_revenue(outlet: str, period: str) -> dict:
             "available_outlets": sorted(valid_outlets),
         }
 
-    start_date, end_date = resolve_period(period)
+    try:
+        start_date, end_date = resolve_period(period)
+    except ValueError as exc:
+        return {
+            "error": str(exc),
+            "supported_periods": ["last month"],
+        }
 
-    filtered_df, _ = _get_filtered_sales_data(
-        outlet=outlet,
-        start_date=start_date,
-        end_date=end_date,
-    )
+    try:
+        filtered_df, _ = _get_filtered_sales_data(
+            outlet=outlet,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except HTTPException as exc:
+        return {"error": str(exc.detail) if exc.detail else "Sales dataset is unavailable."}
 
     return {
         "outlet": outlet,

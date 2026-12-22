@@ -7,16 +7,29 @@ from pathlib import Path
 
 # Third-party imports
 from dotenv import load_dotenv
+from fastapi import HTTPException
 from google import genai
 from google.genai import types
 from google.genai.errors import ServerError
 
-# google-genai 3.12.0 has no public alias for TemporaryError (it lives in an
-# internal module and does not inherit from ServerError), so import it safely.
+# google-genai 3.12.0 keeps Interactions API and retry exceptions in internal
+# modules (not exported in google.genai.errors and not subclasses of ServerError),
+# so guard each optional import to stay resilient across SDK versions.
 try:
     from google.genai._gaos.utils.retries import TemporaryError
 except ImportError:
     TemporaryError = None
+
+try:
+    from google.genai._interactions_errors import (
+        APIConnectionError,
+        InternalServerError,
+        RateLimitError,
+    )
+except ImportError:
+    APIConnectionError = None
+    InternalServerError = None
+    RateLimitError = None
 
 try:
     import httpx2
@@ -33,9 +46,13 @@ from backend.agent_tools import (
     get_top_products,
 )
 
+# APITimeoutError subclasses APIConnectionError in google-genai 3.12.0.
+_RATE_LIMIT_ERRORS = (RateLimitError,) if RateLimitError is not None else ()
+
 _TEMPORARY_GEMINI_ERRORS = (
     (ServerError, ConnectionError, TimeoutError)
     + ((TemporaryError,) if TemporaryError is not None else ())
+    + tuple(cls for cls in (APIConnectionError, InternalServerError) if cls is not None)
     + _NETWORK_ERRORS
 )
 
@@ -221,22 +238,44 @@ AVAILABLE_FUNCTIONS = {
     "get_sales_summary": get_sales_summary,
 }
 
-def execute_tool(function_name: str, arguments: dict) -> dict:
-    """Execute a tool requested by Gemini."""
+def execute_tool(function_name: str, arguments: dict | None = None) -> dict:
+    """Execute a registered tool safely and return a structured result or error dict."""
 
     function = AVAILABLE_FUNCTIONS.get(function_name)
 
     if function is None:
-        raise ValueError(f"Unknown tool: {function_name}")
+        return {
+            "error": f"Unknown tool: {function_name}",
+            "available_tools": list(AVAILABLE_FUNCTIONS.keys()),
+        }
 
-    return function(**arguments)
+    if arguments is None:
+        arguments = {}
+    elif not isinstance(arguments, dict):
+        return {
+            "error": (
+                f"Invalid arguments for tool '{function_name}': "
+                "expected a JSON object."
+            )
+        }
+
+    try:
+        return function(**arguments)
+    except TypeError as exc:
+        return {"error": f"Invalid arguments for tool '{function_name}': {exc}"}
+    except ValueError as exc:
+        return {"error": f"Tool '{function_name}' received an invalid value: {exc}"}
+    except HTTPException as exc:
+        return {"error": str(exc.detail) if exc.detail else "Sales dataset is unavailable."}
+    except FileNotFoundError:
+        return {"error": "Sales dataset is unavailable."}
 
 def create_function_result(function_call) -> dict:
     """Execute a requested tool and prepare its result for Gemini."""
 
     result = execute_tool(
         function_call.name,
-        function_call.arguments,
+        getattr(function_call, "arguments", None),
     )
 
     return {
@@ -292,6 +331,16 @@ def test_tool_selection(prompt: str):
 def run_agent(prompt: str, max_iterations: int = 5) -> str:
     """Run the CaféIQ agent and execute requested tools."""
 
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("Prompt must be a non-empty string.")
+
+    if (
+        isinstance(max_iterations, bool)
+        or not isinstance(max_iterations, int)
+        or max_iterations < 1
+    ):
+        raise ValueError("max_iterations must be a positive integer (1 or greater).")
+
     if not os.getenv("GEMINI_API_KEY"):
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
@@ -305,7 +354,7 @@ def run_agent(prompt: str, max_iterations: int = 5) -> str:
             "content": [
                 {
                     "type": "text",
-                    "text": prompt,
+                    "text": prompt.strip(),
                 }
             ],
         }
@@ -320,6 +369,11 @@ def run_agent(prompt: str, max_iterations: int = 5) -> str:
                 tools=AGENT_TOOLS,
                 store=False,
             )
+        except _RATE_LIMIT_ERRORS as error:
+            raise RuntimeError(
+                "CaféIQ has temporarily hit Gemini's rate limit. "
+                "Please wait a moment and try again."
+            ) from error
         except _TEMPORARY_GEMINI_ERRORS as error:
             raise RuntimeError(
                 "CaféIQ is temporarily unable to reach Gemini. "
@@ -338,7 +392,7 @@ def run_agent(prompt: str, max_iterations: int = 5) -> str:
 
         # No more tools requested: return Gemini's final answer.
         if not function_calls:
-            return interaction.output_text or "No response generated."
+            return (interaction.output_text or "").strip() or "No response generated."
 
         # Execute every requested function.
         for function_call in function_calls:
