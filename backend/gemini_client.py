@@ -25,7 +25,13 @@ except ImportError:
     _NETWORK_ERRORS = ()
 
 # Local imports
-from backend.agent_tools import get_outlet_revenue
+from backend.agent_tools import (
+    compare_outlets,
+    get_category_sales,
+    get_outlet_revenue,
+    get_sales_summary,
+    get_top_products,
+)
 
 _TEMPORARY_GEMINI_ERRORS = (
     (ServerError, ConnectionError, TimeoutError)
@@ -95,8 +101,124 @@ OUTLET_REVENUE_TOOL = {
     }
 }
 
+TOP_PRODUCTS_TOOL = {
+    "type": "function",
+    "name": "get_top_products",
+    "description": (
+        "Returns top-selling café menu items ranked by total revenue (highest first) "
+        "in INR, including units sold, revenue share, and average selling price."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "limit": {
+                "type": "integer",
+                "description": "Maximum number of top products to return (positive integer, defaults to 5)."
+            },
+            "period": {
+                "type": "string",
+                "description": "Optional named period (currently supports 'last month'). Omit for all-time data."
+            },
+            "outlet": {
+                "type": "string",
+                "description": "Optional café outlet name to filter products by."
+            },
+            "category": {
+                "type": "string",
+                "description": "Optional menu category (e.g. Coffee, Food, Bakery, Tea, Other Drinks) to filter by."
+            }
+        },
+        "required": []
+    }
+}
+
+CATEGORY_SALES_TOOL = {
+    "type": "function",
+    "name": "get_category_sales",
+    "description": (
+        "Breaks down sales performance by menu category in INR, returning units sold, "
+        "total revenue, revenue share percentage, and average selling price per category."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "period": {
+                "type": "string",
+                "description": "Optional named period (currently supports 'last month'). Omit for all-time data."
+            },
+            "outlet": {
+                "type": "string",
+                "description": "Optional café outlet name to restrict the category breakdown to."
+            }
+        },
+        "required": []
+    }
+}
+
+COMPARE_OUTLETS_TOOL = {
+    "type": "function",
+    "name": "compare_outlets",
+    "description": (
+        "Compares performance across all café outlets ranked by total revenue in INR, "
+        "including city, units sold, revenue share percentage, average selling price, and top outlet."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "period": {
+                "type": "string",
+                "description": "Optional named period (currently supports 'last month'). Omit for all-time data."
+            },
+            "category": {
+                "type": "string",
+                "description": "Optional menu category to compare outlets within."
+            }
+        },
+        "required": []
+    }
+}
+
+SALES_SUMMARY_TOOL = {
+    "type": "function",
+    "name": "get_sales_summary",
+    "description": (
+        "Gets overall café sales summary metrics in INR, including total revenue, units sold, "
+        "total record count, average revenue per record, and the earliest and latest sales dates."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "period": {
+                "type": "string",
+                "description": "Optional named period (currently supports 'last month'). Omit for all-time data."
+            },
+            "outlet": {
+                "type": "string",
+                "description": "Optional café outlet name to filter the summary by."
+            },
+            "category": {
+                "type": "string",
+                "description": "Optional menu category to filter the summary by."
+            }
+        },
+        "required": []
+    }
+}
+
+AGENT_TOOLS = [
+    OUTLET_REVENUE_TOOL,
+    TOP_PRODUCTS_TOOL,
+    CATEGORY_SALES_TOOL,
+    COMPARE_OUTLETS_TOOL,
+    SALES_SUMMARY_TOOL,
+]
+
 AVAILABLE_FUNCTIONS = {
-    "get_outlet_revenue": get_outlet_revenue
+    "get_outlet_revenue": get_outlet_revenue,
+    "get_top_products": get_top_products,
+    "get_category_sales": get_category_sales,
+    "compare_outlets": compare_outlets,
+    "get_sales_summary": get_sales_summary,
 }
 
 def execute_tool(function_name: str, arguments: dict) -> dict:
@@ -161,7 +283,7 @@ def test_tool_selection(prompt: str):
         model=MODEL,
         system_instruction=SYSTEM_INSTRUCTION,
         input=prompt,
-        tools=[OUTLET_REVENUE_TOOL],
+        tools=AGENT_TOOLS,
         store=False,
     )
 
@@ -195,7 +317,7 @@ def run_agent(prompt: str, max_iterations: int = 5) -> str:
                 model=MODEL,
                 system_instruction=SYSTEM_INSTRUCTION,
                 input=history,
-                tools=[OUTLET_REVENUE_TOOL],
+                tools=AGENT_TOOLS,
                 store=False,
             )
         except _TEMPORARY_GEMINI_ERRORS as error:
