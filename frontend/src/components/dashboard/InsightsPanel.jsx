@@ -1,102 +1,69 @@
 import { formatINR, formatNumber } from '../../utils/formatters'
 import './InsightsPanel.css'
 
-// Helper to pick the entry with the highest revenue from a grouped object map.
-function findTopEntry(groupedMap) {
-  const entries = Object.values(groupedMap)
-  if (entries.length === 0) return null
-  return entries.sort((a, b) => b.revenue - a.revenue)[0]
-}
-
-// Derives 3 short, factual summary insights directly from salesRows.
-// No AI/LLM calls happen here — Gemini integration will be added in a later phase.
-function buildSampleInsights(salesRows) {
-  if (!Array.isArray(salesRows) || salesRows.length === 0) return []
-
-  let totalRevenue = 0
-  const byCategory = {}
-  const byOutlet = {}
-  const byItem = {}
-
-  for (const row of salesRows) {
-    totalRevenue += row.revenue
-
-    if (!byCategory[row.category]) {
-      byCategory[row.category] = { name: row.category, revenue: 0 }
-    }
-    byCategory[row.category].revenue += row.revenue
-
-    if (!byOutlet[row.outlet]) {
-      byOutlet[row.outlet] = { name: row.outlet, city: row.city, revenue: 0 }
-    }
-    byOutlet[row.outlet].revenue += row.revenue
-
-    if (!byItem[row.item]) {
-      byItem[row.item] = { name: row.item, category: row.category, revenue: 0, qty: 0 }
-    }
-    byItem[row.item].revenue += row.revenue
-    byItem[row.item].qty += row.qty
-  }
-
-  const topCategory = findTopEntry(byCategory)
-  const topOutlet = findTopEntry(byOutlet)
-  const topItem = findTopEntry(byItem)
-
+// Builds up to 3 concise, rule-based takeaways directly from pre-aggregated API responses.
+// This panel does NOT call Gemini or any AI model.
+function buildRuleBasedInsights(categories, outlets, items) {
   const insights = []
 
-  if (topCategory && totalRevenue > 0) {
-    const share = ((topCategory.revenue / totalRevenue) * 100).toFixed(1)
+  const topCategory = Array.isArray(categories) && categories.length > 0 ? categories[0] : null
+  if (topCategory && typeof topCategory.category === 'string') {
+    const shareText = Number.isFinite(topCategory.revenue_share)
+      ? `${topCategory.revenue_share.toFixed(1)}% of revenue`
+      : 'the leading category'
     insights.push({
       id: 'top-category',
       label: 'Top Category',
-      text: `${topCategory.name} accounts for ${share}% of revenue (${formatINR(topCategory.revenue)}).`,
+      text: `${topCategory.category} accounts for ${shareText} (${formatINR(topCategory.total_revenue)}).`,
     })
   }
 
-  if (topOutlet && totalRevenue > 0) {
-    const share = ((topOutlet.revenue / totalRevenue) * 100).toFixed(1)
+  const topOutlet = Array.isArray(outlets) && outlets.length > 0 ? outlets[0] : null
+  if (topOutlet && typeof topOutlet.outlet === 'string') {
+    const location = topOutlet.city ? `${topOutlet.outlet} (${topOutlet.city})` : topOutlet.outlet
+    const shareText = Number.isFinite(topOutlet.revenue_share)
+      ? `, or ${topOutlet.revenue_share.toFixed(1)}% of total`
+      : ''
     insights.push({
       id: 'leading-outlet',
       label: 'Leading Outlet',
-      text: `${topOutlet.name} (${topOutlet.city}) leads at ${formatINR(topOutlet.revenue)}, or ${share}% of total.`,
+      text: `${location} leads at ${formatINR(topOutlet.total_revenue)}${shareText}.`,
     })
   }
 
-  if (topItem) {
+  const topItem = Array.isArray(items) && items.length > 0 ? items[0] : null
+  if (topItem && typeof topItem.item === 'string') {
+    const categoryText = topItem.category ? ` (${topItem.category})` : ''
     insights.push({
       id: 'top-item',
       label: 'Top-Selling Item',
-      text: `${topItem.name} (${topItem.category}) generated ${formatINR(topItem.revenue)} from ${formatNumber(topItem.qty)} units sold.`,
+      text: `${topItem.item}${categoryText} generated ${formatINR(topItem.total_revenue)} from ${formatNumber(topItem.units_sold)} units sold.`,
     })
   }
 
   return insights
 }
 
-function InsightsPanel({ salesRows = [], isMockData = false }) {
-  const insights = buildSampleInsights(salesRows)
+function InsightsPanel({ categories = [], outlets = [], items = [] }) {
+  const insights = buildRuleBasedInsights(categories, outlets, items)
 
   return (
     <article className="insights-panel" aria-labelledby="insights-panel-title">
       <div className="insights-header">
         <div>
           <h3 id="insights-panel-title" className="insights-title">
-            {isMockData ? 'Sample Insights' : 'Sales Insights'}
+            Sales Insights
           </h3>
           <p className="insights-subtitle">
-            {isMockData
-              ? 'Rule-based takeaways calculated from mock data'
-              : 'Summary takeaways calculated from current sales data'}
+            Rule-based takeaways calculated from live sales data
           </p>
         </div>
-        <span className="insights-badge">
-          {isMockData ? 'Illustrative Insights' : 'Preview'}
-        </span>
+        <span className="insights-badge">Rule-Based</span>
       </div>
 
       {insights.length === 0 ? (
         <div className="insights-empty">
-          No sales data available yet to calculate sample insights.
+          No sales data available yet to calculate insights.
         </div>
       ) : (
         <ul className="insights-list">
@@ -110,8 +77,7 @@ function InsightsPanel({ salesRows = [], isMockData = false }) {
       )}
 
       <p className="insights-footnote">
-        Computed locally in JavaScript from the current rows — no AI model is connected yet.
-        Gemini-powered insights will be added in a later milestone.
+        Calculated locally using simple rules from backend sales totals — not AI-generated.
       </p>
     </article>
   )

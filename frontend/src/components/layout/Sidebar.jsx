@@ -2,13 +2,13 @@ import './Sidebar.css'
 
 // Navigation items kept in an array so adding or reordering links is a one-line change.
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', active: true },
-  { id: 'outlets', label: 'Outlets', active: false },
-  { id: 'menu', label: 'Menu & Items', active: false },
-  { id: 'assistant', label: 'AI Assistant', active: false },
+  { id: 'overview', label: 'Overview', enabled: true },
+  { id: 'outlets', label: 'Outlets', enabled: false },
+  { id: 'menu', label: 'Menu & Items', enabled: false },
+  { id: 'assistant', label: 'AI Assistant', enabled: true },
 ]
 
-function Sidebar() {
+function Sidebar({ activeView = 'overview', onNavigate }) {
   return (
     <aside className="sidebar">
       {/* Brand identity */}
@@ -25,21 +25,26 @@ function Sidebar() {
       {/* Primary navigation */}
       <nav className="sidebar-nav" aria-label="Main navigation">
         <ul className="sidebar-nav-list">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`sidebar-link ${item.active ? 'sidebar-link--active' : ''}`}
-                aria-current={item.active ? 'page' : undefined}
-                disabled={!item.active}
-                title={!item.active ? 'Coming soon' : undefined}
-              >
-                <span className="sidebar-link-indicator" aria-hidden="true" />
-                <span className="sidebar-link-label">{item.label}</span>
-                {!item.active && <span className="sidebar-badge">Soon</span>}
-              </button>
-            </li>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = item.id === activeView
+
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  disabled={!item.enabled}
+                  title={!item.enabled ? 'Coming soon' : undefined}
+                  onClick={() => item.enabled && onNavigate?.(item.id)}
+                >
+                  <span className="sidebar-link-indicator" aria-hidden="true" />
+                  <span className="sidebar-link-label">{item.label}</span>
+                  {!item.enabled && <span className="sidebar-badge">Soon</span>}
+                </button>
+              </li>
+            )
+          })}
         </ul>
       </nav>
 

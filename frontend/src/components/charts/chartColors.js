@@ -14,6 +14,7 @@ export const CHART_COLORS = {
 export const CATEGORY_COLORS = [
   CHART_COLORS.espresso,
   CHART_COLORS.coffee,
+  '#9C7A63',
   CHART_COLORS.mocha,
   CHART_COLORS.latteDeep,
 ]

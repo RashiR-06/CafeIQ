@@ -1,29 +1,20 @@
 import { Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import ChartCard from '../ui/ChartCard'
-import { formatINR } from '../../utils/formatters'
+import { formatINR, formatNumber } from '../../utils/formatters'
 import { CATEGORY_COLORS, CHART_COLORS } from './chartColors'
 
-// Aggregates revenue by menu category and assigns each slice a warm theme color
-// directly on the data object (preferred in Recharts v3 instead of deprecated <Cell>).
-function buildCategoryData(salesRows) {
-  if (!Array.isArray(salesRows) || salesRows.length === 0) return []
-  const byCategory = {}
-  let totalRevenue = 0
+// Maps pre-aggregated /sales/categories records and assigns warm slice colors directly
+// on each data object (preferred in Recharts v3 instead of deprecated <Cell>).
+function mapCategoryData(categories) {
+  if (!Array.isArray(categories) || categories.length === 0) return []
 
-  for (const row of salesRows) {
-    byCategory[row.category] = (byCategory[row.category] || 0) + row.revenue
-    totalRevenue += row.revenue
-  }
-
-  return Object.entries(byCategory)
-    .map(([name, revenue]) => ({
-      name,
-      value: revenue,
-      share: totalRevenue > 0 ? (revenue / totalRevenue) * 100 : 0,
-    }))
-    .sort((a, b) => b.value - a.value)
+  return categories
+    .filter((entry) => entry && typeof entry.category === 'string')
     .map((entry, index) => ({
-      ...entry,
+      name: entry.category,
+      value: Number.isFinite(entry.total_revenue) ? entry.total_revenue : 0,
+      share: Number.isFinite(entry.revenue_share) ? entry.revenue_share : 0,
+      units: Number.isFinite(entry.units_sold) ? entry.units_sold : 0,
       fill: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
     }))
 }
@@ -36,22 +27,20 @@ function CategoryTooltip({ active, payload }) {
     <div className="chart-tooltip">
       <p className="chart-tooltip-label">{slice.name}</p>
       <p className="chart-tooltip-value">{formatINR(slice.value)}</p>
-      <p className="chart-tooltip-meta">{slice.share.toFixed(1)}% of total revenue</p>
+      <p className="chart-tooltip-meta">
+        {slice.share.toFixed(1)}% share · {formatNumber(slice.units)} units
+      </p>
     </div>
   )
 }
 
-function CategoryBreakdownChart({ salesRows = [], isMockData = false }) {
-  const data = buildCategoryData(salesRows)
+function CategoryBreakdownChart({ categories = [] }) {
+  const data = mapCategoryData(categories)
 
   return (
     <ChartCard
       title="Category Breakdown"
-      subtitle={
-        isMockData
-          ? 'Revenue share by menu category (sample rows)'
-          : 'Revenue contribution by menu category'
-      }
+      subtitle="Revenue contribution by menu category"
       tag="Share"
     >
       {data.length === 0 ? (

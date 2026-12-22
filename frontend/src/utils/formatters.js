@@ -13,11 +13,14 @@ export function formatINR(value) {
   return inrFormatter.format(value)
 }
 
-// Compact rupee labels for chart axes (e.g. 18280 -> "₹18.3k", 500 -> "₹500").
+// Compact rupee labels for chart axes (e.g. 26048900 -> "₹2.6Cr", 5867740 -> "₹58.7L", 18280 -> "₹18.3k").
 export function formatCompactINR(value) {
   if (!Number.isFinite(value)) return ''
   const sign = value < 0 ? '-' : ''
   const abs = Math.abs(value)
+  if (abs >= 10000000) {
+    return `${sign}₹${(abs / 10000000).toFixed(1)}Cr`
+  }
   if (abs >= 100000) {
     return `${sign}₹${(abs / 100000).toFixed(1)}L`
   }
@@ -47,4 +50,15 @@ export function formatShortDate(isoDate) {
   const day = Number(parts[2])
   const month = SHORT_MONTHS[monthIndex] ?? parts[1]
   return `${day} ${month}`
+}
+
+// Formats "YYYY-MM" into "Nov '26" for compact monthly trend axis labels.
+export function formatShortMonth(isoMonth) {
+  if (typeof isoMonth !== 'string') return ''
+  const parts = isoMonth.split('-')
+  if (parts.length !== 2) return formatShortDate(isoMonth)
+  const monthIndex = Number(parts[1]) - 1
+  const month = SHORT_MONTHS[monthIndex] ?? parts[1]
+  const shortYear = parts[0].slice(-2)
+  return `${month} '${shortYear}`
 }

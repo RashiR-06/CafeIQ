@@ -5,8 +5,11 @@ from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, field_validator
 
 from backend.data_loader import load_sales_data
+from backend.gemini_client import run_agent
 
 # Create the FastAPI application instance.
 # Uvicorn looks for this `app` object when starting the server (backend.main:app).
@@ -14,6 +17,39 @@ app = FastAPI(
     title="CaféIQ API",
     description="Sales intelligence backend API for CaféIQ.",
 )
+
+# Restrict CORS to the local React/Vite development origins.
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept"],
+)
+
+
+class AgentRequest(BaseModel):
+    """Request body for asking the CaféIQ AI assistant a question."""
+
+    prompt: str
+
+    @field_validator("prompt")
+    @classmethod
+    def prompt_must_not_be_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Prompt must not be empty or whitespace only.")
+        return cleaned
+
+
+class AgentResponse(BaseModel):
+    """Response body containing the AI assistant's answer."""
+
+    answer: str
 
 
 # Route decorator: tells FastAPI to run this function for HTTP GET requests to "/".
@@ -268,24 +304,17 @@ def sales_outlets():
     return {"outlets": outlets}
 
 
-# Sales trends route: tracks revenue and units over time (monthly or daily).
-@app.get("/sales/trends")
-def sales_trends(period: Literal["monthly", "daily"] = "monthly"):
-    """Return chronologically sorted sales trends grouped by month or day.
-
-    FastAPI validates ``period`` automatically using ``Literal`` and returns
-    HTTP 422 for unsupported values.
-    """
-    df = _load_sales_or_500()
-
+# Shared trend builder reused by /sales/trends and /sales/filtered-trends.
+def _build_sales_trends(df: pd.DataFrame, period: str) -> list[dict]:
+    """Group sales rows by month or day and sort chronologically (oldest first)."""
     if df.empty:
-        return {"period": period, "trends": []}
+        return []
 
     # Safely convert the date column to datetime; unparseable values become NaT.
     parsed_dates = pd.to_datetime(df["date"], errors="coerce")
     valid_mask = parsed_dates.notna()
     if not valid_mask.any():
-        return {"period": period, "trends": []}
+        return []
 
     valid_df = df.loc[valid_mask].copy()
     valid_dates = parsed_dates.loc[valid_mask]
@@ -294,7 +323,6 @@ def sales_trends(period: Literal["monthly", "daily"] = "monthly"):
     date_format = "%Y-%m" if period == "monthly" else "%Y-%m-%d"
     valid_df["period_date"] = valid_dates.dt.strftime(date_format)
 
-    # Sum quantity and revenue per bucket, then sort chronologically (oldest first).
     grouped = (
         valid_df.groupby("period_date", as_index=False)
         .agg(
@@ -304,7 +332,7 @@ def sales_trends(period: Literal["monthly", "daily"] = "monthly"):
         .sort_values(by="period_date", ascending=True)
     )
 
-    trends = [
+    return [
         {
             "date": str(row["period_date"]),
             "units_sold": int(row["units_sold"]),
@@ -313,9 +341,19 @@ def sales_trends(period: Literal["monthly", "daily"] = "monthly"):
         for _, row in grouped.iterrows()
     ]
 
+
+# Sales trends route: tracks revenue and units over time (monthly or daily).
+@app.get("/sales/trends")
+def sales_trends(period: Literal["monthly", "daily"] = "monthly"):
+    """Return chronologically sorted sales trends grouped by month or day.
+
+    FastAPI validates ``period`` automatically using ``Literal`` and returns
+    HTTP 422 for unsupported values.
+    """
+    df = _load_sales_or_500()
     return {
         "period": period,
-        "trends": trends,
+        "trends": _build_sales_trends(df, period),
     }
 
 
@@ -610,3 +648,61 @@ def filtered_sales_categories(
         "filters_applied": filters_applied,
         "categories": categories,
     }
+
+
+# Filtered sales trends route: reuses both _get_filtered_sales_data and _build_sales_trends.
+@app.get("/sales/filtered-trends")
+def filtered_sales_trends(
+    period: Literal["monthly", "daily"] = "monthly",
+    outlet: str | None = None,
+    city: str | None = None,
+    category: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+):
+    """Return chronologically sorted sales trends calculated over the filtered dataset."""
+    filtered_df, filters_applied = _get_filtered_sales_data(
+        outlet=outlet,
+        city=city,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return {
+        "filters_applied": filters_applied,
+        "period": period,
+        "trends": _build_sales_trends(filtered_df, period),
+    }
+
+
+# AI assistant route: runs the Gemini agent synchronously in FastAPI's threadpool.
+@app.post("/agent/ask", response_model=AgentResponse)
+def ask_agent(payload: AgentRequest):
+    """Send a user question to the CaféIQ Gemini agent and return its answer."""
+    try:
+        answer = run_agent(payload.prompt)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Prompt must not be empty or whitespace only.",
+        ) from exc
+    except RuntimeError as exc:
+        # Return only safe, user-facing messages (never leak keys, paths, or traces).
+        message = str(exc)
+        if "rate limit" in message.lower():
+            detail = (
+                "CaféIQ has temporarily hit Gemini's rate limit. "
+                "Please wait a moment and try again."
+            )
+        elif "unable to reach gemini" in message.lower():
+            detail = (
+                "CaféIQ is temporarily unable to reach Gemini. "
+                "Please try again shortly."
+            )
+        elif "maximum tool-call iterations" in message.lower():
+            detail = "The AI assistant could not finish the request within the allowed steps."
+        else:
+            detail = "AI assistant is temporarily unavailable. Please try again shortly."
+        raise HTTPException(status_code=503, detail=detail) from exc
+
+    return AgentResponse(answer=answer)

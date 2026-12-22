@@ -1,6 +1,21 @@
 import './TopBar.css'
 
-function TopBar() {
+const DATE_RANGE_OPTIONS = [
+  { value: 'all', label: 'All Time' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: '90d', label: 'Last 90 days' },
+  { value: '6m', label: 'Last 6 months' },
+  { value: '12m', label: 'Last 12 months' },
+]
+
+function TopBar({
+  dateRange = 'all',
+  onDateRangeChange,
+  selectedOutlet = 'all',
+  onOutletChange,
+  outlets = [],
+  dateBoundsReady = false,
+}) {
   return (
     <header className="topbar">
       {/* Page heading and welcome message */}
@@ -11,7 +26,7 @@ function TopBar() {
         </p>
       </div>
 
-      {/* Visual placeholder filters (wired to real data in a future milestone) */}
+      {/* Interactive dashboard filters */}
       <div className="topbar-filters" aria-label="Dashboard filters">
         <div className="filter-group">
           <label className="filter-label" htmlFor="date-range-filter">
@@ -20,11 +35,15 @@ function TopBar() {
           <select
             id="date-range-filter"
             className="filter-select"
-            defaultValue="30d"
-            disabled
-            title="Filter functionality will be added in a later step"
+            value={dateRange}
+            onChange={(event) => onDateRangeChange?.(event.target.value)}
+            disabled={!dateBoundsReady && dateRange === 'all'}
           >
-            <option value="30d">Last 30 days</option>
+            {DATE_RANGE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -35,11 +54,16 @@ function TopBar() {
           <select
             id="outlet-filter"
             className="filter-select"
-            defaultValue="all"
-            disabled
-            title="Filter functionality will be added in a later step"
+            value={selectedOutlet}
+            onChange={(event) => onOutletChange?.(event.target.value)}
+            disabled={outlets.length === 0 && selectedOutlet === 'all'}
           >
             <option value="all">All Outlets</option>
+            {outlets.map((outlet) => (
+              <option key={outlet} value={outlet}>
+                {outlet}
+              </option>
+            ))}
           </select>
         </div>
       </div>

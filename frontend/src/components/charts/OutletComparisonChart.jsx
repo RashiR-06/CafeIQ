@@ -11,24 +11,18 @@ import ChartCard from '../ui/ChartCard'
 import { formatCompactINR, formatINR, formatNumber } from '../../utils/formatters'
 import { CHART_COLORS } from './chartColors'
 
-// Aggregates revenue and units by outlet, sorted highest-to-lowest.
-// Highlighting the leading outlet with Espresso fill makes comparison effortless.
-function buildOutletData(salesRows) {
-  if (!Array.isArray(salesRows) || salesRows.length === 0) return []
-  const byOutlet = {}
+// Maps pre-aggregated /sales/outlets records, highlighting the leading outlet in Espresso.
+function mapOutletData(outlets) {
+  if (!Array.isArray(outlets) || outlets.length === 0) return []
 
-  for (const row of salesRows) {
-    if (!byOutlet[row.outlet]) {
-      byOutlet[row.outlet] = { outlet: row.outlet, city: row.city, revenue: 0, qty: 0 }
-    }
-    byOutlet[row.outlet].revenue += row.revenue
-    byOutlet[row.outlet].qty += row.qty
-  }
-
-  return Object.values(byOutlet)
-    .sort((a, b) => b.revenue - a.revenue)
+  return outlets
+    .filter((entry) => entry && typeof entry.outlet === 'string')
     .map((entry, index) => ({
-      ...entry,
+      outlet: entry.outlet,
+      city: entry.city || '',
+      revenue: Number.isFinite(entry.total_revenue) ? entry.total_revenue : 0,
+      qty: Number.isFinite(entry.units_sold) ? entry.units_sold : 0,
+      share: Number.isFinite(entry.revenue_share) ? entry.revenue_share : null,
       fill: index === 0 ? CHART_COLORS.espresso : CHART_COLORS.mocha,
     }))
 }
@@ -40,25 +34,24 @@ function OutletTooltip({ active, payload }) {
   return (
     <div className="chart-tooltip">
       <p className="chart-tooltip-label">
-        {outlet.outlet} — {outlet.city}
+        {outlet.city ? `${outlet.outlet} — ${outlet.city}` : outlet.outlet}
       </p>
       <p className="chart-tooltip-value">{formatINR(outlet.revenue)}</p>
-      <p className="chart-tooltip-meta">{formatNumber(outlet.qty)} units sold</p>
+      <p className="chart-tooltip-meta">
+        {formatNumber(outlet.qty)} units sold
+        {outlet.share !== null ? ` · ${outlet.share.toFixed(1)}% share` : ''}
+      </p>
     </div>
   )
 }
 
-function OutletComparisonChart({ salesRows = [], isMockData = false }) {
-  const data = buildOutletData(salesRows)
+function OutletComparisonChart({ outlets = [] }) {
+  const data = mapOutletData(outlets)
 
   return (
     <ChartCard
       title="Outlet Comparison"
-      subtitle={
-        isMockData
-          ? 'Revenue by café outlet (sample rows; top outlet highlighted)'
-          : 'Revenue comparison across café outlets'
-      }
+      subtitle="Revenue comparison across café outlets (top outlet highlighted)"
       tag="INR"
     >
       {data.length === 0 ? (
@@ -82,7 +75,7 @@ function OutletComparisonChart({ salesRows = [], isMockData = false }) {
               tick={{ fill: CHART_COLORS.textMuted, fontSize: 12 }}
               axisLine={false}
               tickLine={false}
-              width={58}
+              width={60}
             />
 
             <Tooltip

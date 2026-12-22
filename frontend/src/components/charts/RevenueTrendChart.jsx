@@ -8,27 +8,26 @@ import {
   YAxis,
 } from 'recharts'
 import ChartCard from '../ui/ChartCard'
-import { formatCompactINR, formatINR, formatNumber, formatShortDate } from '../../utils/formatters'
+import {
+  formatCompactINR,
+  formatINR,
+  formatNumber,
+  formatShortDate,
+  formatShortMonth,
+} from '../../utils/formatters'
 import { CHART_COLORS } from './chartColors'
 
-// Groups sales rows by date and sorts chronologically so the trend line moves left-to-right.
-function buildRevenueTrendData(salesRows) {
-  if (!Array.isArray(salesRows) || salesRows.length === 0) return []
-  const byDate = {}
+// Maps pre-aggregated /sales/trends records into chart points.
+function mapTrendData(trends, period) {
+  if (!Array.isArray(trends) || trends.length === 0) return []
 
-  for (const row of salesRows) {
-    if (!byDate[row.date]) {
-      byDate[row.date] = { date: row.date, revenue: 0, qty: 0 }
-    }
-    byDate[row.date].revenue += row.revenue
-    byDate[row.date].qty += row.qty
-  }
-
-  return Object.values(byDate)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  return trends
+    .filter((entry) => entry && typeof entry.date === 'string')
     .map((entry) => ({
-      ...entry,
-      label: formatShortDate(entry.date),
+      date: entry.date,
+      label: period === 'monthly' ? formatShortMonth(entry.date) : formatShortDate(entry.date),
+      revenue: Number.isFinite(entry.total_revenue) ? entry.total_revenue : 0,
+      qty: Number.isFinite(entry.units_sold) ? entry.units_sold : 0,
     }))
 }
 
@@ -38,22 +37,24 @@ function RevenueTooltip({ active, payload }) {
 
   return (
     <div className="chart-tooltip">
-      <p className="chart-tooltip-label">{point.label} ({point.date})</p>
+      <p className="chart-tooltip-label">
+        {point.label} ({point.date})
+      </p>
       <p className="chart-tooltip-value">{formatINR(point.revenue)}</p>
       <p className="chart-tooltip-meta">{formatNumber(point.qty)} units sold</p>
     </div>
   )
 }
 
-function RevenueTrendChart({ salesRows = [], isMockData = false }) {
-  const data = buildRevenueTrendData(salesRows)
+function RevenueTrendChart({ trends = [], period = 'monthly' }) {
+  const data = mapTrendData(trends, period)
 
   return (
     <ChartCard
       title="Revenue Trend"
       subtitle={
-        isMockData
-          ? 'Daily revenue totals across illustrative sample dates'
+        period === 'monthly'
+          ? 'Monthly revenue totals over time'
           : 'Daily revenue totals over time'
       }
       tag="INR"
@@ -74,8 +75,9 @@ function RevenueTrendChart({ salesRows = [], isMockData = false }) {
 
             <XAxis
               dataKey="label"
-              tick={{ fill: CHART_COLORS.textMuted, fontSize: 12 }}
+              tick={{ fill: CHART_COLORS.textMuted, fontSize: 11.5 }}
               tickMargin={6}
+              minTickGap={24}
               axisLine={{ stroke: CHART_COLORS.latte }}
               tickLine={false}
             />
@@ -85,7 +87,7 @@ function RevenueTrendChart({ salesRows = [], isMockData = false }) {
               tick={{ fill: CHART_COLORS.textMuted, fontSize: 12 }}
               axisLine={false}
               tickLine={false}
-              width={58}
+              width={60}
             />
 
             <Tooltip content={<RevenueTooltip />} />
@@ -97,8 +99,8 @@ function RevenueTrendChart({ salesRows = [], isMockData = false }) {
               stroke={CHART_COLORS.coffee}
               strokeWidth={2.5}
               fill="url(#cafeRevenueFill)"
-              dot={{ r: 4, fill: CHART_COLORS.surface, stroke: CHART_COLORS.espresso, strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: CHART_COLORS.espresso, stroke: CHART_COLORS.surface, strokeWidth: 2 }}
+              dot={{ r: 3, fill: CHART_COLORS.surface, stroke: CHART_COLORS.espresso, strokeWidth: 1.5 }}
+              activeDot={{ r: 5.5, fill: CHART_COLORS.espresso, stroke: CHART_COLORS.surface, strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

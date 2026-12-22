@@ -2,96 +2,67 @@ import KpiCard from '../ui/KpiCard'
 import { formatINR, formatNumber } from '../../utils/formatters'
 import './KpiGrid.css'
 
-// Derives the four KPI summary values from sales rows matching the CSV schema.
-function calculateKpiMetrics(salesRows) {
-  if (!Array.isArray(salesRows) || salesRows.length === 0) {
-    return {
-      isEmpty: true,
-      rowCount: 0,
-      totalRevenue: 0,
-      unitsSold: 0,
-      avgItemPrice: 0,
-      topOutletName: '—',
-      topOutletRevenue: 0,
-      outletCount: 0,
-    }
-  }
+// Displays headline KPI cards from pre-aggregated API responses.
+function KpiGrid({ kpis = null, summary = null, outletCount = null, dateRangeLabel = null }) {
+  const hasKpis = kpis !== null && typeof kpis === 'object'
+  const totalRecords = Number.isFinite(summary?.total_records) ? summary.total_records : null
+  const resolvedOutletCount = Number.isFinite(outletCount)
+    ? outletCount
+    : Array.isArray(summary?.outlets)
+      ? summary.outlets.length
+      : null
+  const hasSalesData =
+    hasKpis &&
+    (totalRecords === null
+      ? (kpis.units_sold ?? 0) > 0 || (kpis.total_revenue ?? 0) > 0
+      : totalRecords > 0)
 
-  let totalRevenue = 0
-  let unitsSold = 0
-  const revenueByOutlet = {}
+  const topOutletName = hasKpis && kpis.top_outlet?.name ? kpis.top_outlet.name : '—'
+  const topOutletRevenue =
+    hasKpis && Number.isFinite(kpis.top_outlet?.revenue) ? kpis.top_outlet.revenue : null
 
-  for (const row of salesRows) {
-    totalRevenue += row.revenue
-    unitsSold += row.qty
-    revenueByOutlet[row.outlet] = (revenueByOutlet[row.outlet] || 0) + row.revenue
-  }
+  const resolvedDateRange =
+    dateRangeLabel ||
+    (summary?.earliest_date && summary?.latest_date
+      ? `${summary.earliest_date} to ${summary.latest_date}`
+      : null)
 
-  // Weighted average price per unit sold (more accurate than averaging unit_price alone)
-  const avgItemPrice = unitsSold > 0 ? totalRevenue / unitsSold : 0
-
-  let topOutletName = '—'
-  let topOutletRevenue = 0
-
-  for (const [outlet, revenue] of Object.entries(revenueByOutlet)) {
-    if (revenue > topOutletRevenue) {
-      topOutletName = outlet
-      topOutletRevenue = revenue
-    }
-  }
-
-  return {
-    isEmpty: false,
-    rowCount: salesRows.length,
-    totalRevenue,
-    unitsSold,
-    avgItemPrice,
-    topOutletName,
-    topOutletRevenue,
-    outletCount: Object.keys(revenueByOutlet).length,
-  }
-}
-
-function KpiGrid({ salesRows = [], isMockData = false }) {
-  const metrics = calculateKpiMetrics(salesRows)
-
-  // Build an array of KPI card configs and render them with .map()
   const kpiItems = [
     {
       id: 'total-revenue',
       label: 'Total Revenue',
       tag: 'INR',
-      value: metrics.isEmpty ? '—' : formatINR(metrics.totalRevenue),
-      subtitle: metrics.isEmpty
+      value: hasSalesData ? formatINR(kpis.total_revenue) : '—',
+      subtitle: !hasSalesData
         ? 'No sales data'
-        : isMockData
-          ? `Across ${metrics.outletCount} sample outlets`
-          : `Across ${metrics.outletCount} outlets`,
+        : resolvedOutletCount !== null
+          ? `Across ${resolvedOutletCount} outlet${resolvedOutletCount === 1 ? '' : 's'}`
+          : 'Total recorded revenue',
     },
     {
       id: 'units-sold',
       label: 'Units Sold',
-      value: metrics.isEmpty ? '—' : formatNumber(metrics.unitsSold),
-      subtitle: metrics.isEmpty
+      value: hasSalesData ? formatNumber(kpis.units_sold) : '—',
+      subtitle: !hasSalesData
         ? 'No sales data'
-        : isMockData
-          ? `From ${metrics.rowCount} sample sales rows`
-          : `From ${metrics.rowCount} sales rows`,
+        : totalRecords !== null
+          ? `From ${formatNumber(totalRecords)} sales records`
+          : 'Total quantity sold',
     },
     {
       id: 'avg-item-price',
       label: 'Average Item Price',
       tag: 'INR',
-      value: metrics.isEmpty ? '—' : formatINR(metrics.avgItemPrice),
-      subtitle: metrics.isEmpty ? 'No sales data' : 'Weighted by quantity sold',
+      value: hasSalesData ? formatINR(kpis.average_item_price) : '—',
+      subtitle: hasSalesData ? 'Weighted by quantity sold' : 'No sales data',
     },
     {
       id: 'top-outlet',
       label: 'Top Outlet',
-      value: metrics.topOutletName,
+      value: topOutletName,
       subtitle:
-        metrics.topOutletRevenue > 0
-          ? `${formatINR(metrics.topOutletRevenue)}${isMockData ? ' sample' : ''} revenue`
+        topOutletName !== '—' && topOutletRevenue !== null
+          ? `${formatINR(topOutletRevenue)} revenue`
           : 'No outlet data',
     },
   ]
@@ -102,9 +73,7 @@ function KpiGrid({ salesRows = [], isMockData = false }) {
         <h2 id="kpi-section-title" className="kpi-section-title">
           Key Metrics
         </h2>
-        {isMockData && (
-          <span className="kpi-mock-badge">Illustrative Mock Data</span>
-        )}
+        {resolvedDateRange && <span className="kpi-mock-badge">{resolvedDateRange}</span>}
       </div>
 
       <div className="kpi-grid">

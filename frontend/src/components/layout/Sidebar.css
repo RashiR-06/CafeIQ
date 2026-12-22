@@ -85,6 +85,17 @@
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+/* Interactive hover and keyboard focus states for enabled links */
+.sidebar-link:not(:disabled):hover {
+  background-color: var(--color-bg);
+  color: var(--color-espresso);
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--color-coffee);
+  outline-offset: 2px;
+}
+
 /* Placeholder links stay legible and show they are not interactive yet */
 .sidebar-link:disabled {
   cursor: default;
