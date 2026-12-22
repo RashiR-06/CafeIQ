@@ -4,7 +4,7 @@ import './Sidebar.css'
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', enabled: true },
   { id: 'reports', label: 'Reports & Insights', enabled: true },
-  { id: 'outlets', label: 'Outlets', enabled: false },
+  { id: 'outlets', label: 'Outlets', enabled: true },
   { id: 'menu', label: 'Menu & Items', enabled: false },
   { id: 'assistant', label: 'AI Assistant', enabled: true },
 ]

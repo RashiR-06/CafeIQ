@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 
@@ -341,5 +341,60 @@ describe('CaféIQ App Integration Journeys', () => {
       expect(screen.getAllByText('₹2,640').length).toBeGreaterThan(0)
     })
     expect(screen.queryByText('₹8,300')).not.toBeInTheDocument()
+  })
+
+  it('opens Outlets page from sidebar, preserves shared filters across all views, and keeps all-outlet rankings intact', async () => {
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getByText('₹14,870')).toBeInTheDocument()
+    })
+
+    // Set shared filters on Overview
+    fireEvent.change(screen.getByLabelText('Date range'), { target: { value: '30d' } })
+    fireEvent.change(screen.getByLabelText('Outlet'), { target: { value: 'Bandra' } })
+    await waitFor(() => {
+      expect(screen.getAllByText('₹8,300').length).toBeGreaterThan(0)
+    })
+
+    fetchMock.mockClear()
+
+    // Navigate Overview -> Outlets via sidebar
+    fireEvent.click(screen.getByRole('button', { name: /^Outlets$/i }))
+    expect(screen.getByRole('heading', { name: 'Outlets', level: 1 })).toBeInTheDocument()
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Focused outlet')).toHaveValue('Bandra')
+
+    // Rankings and comparison still show ALL outlets even though global filter is Bandra
+    const rankingSection = await screen.findByRole('region', { name: /Outlet Performance/i })
+    await waitFor(() => {
+      expect(within(rankingSection).getByText('Koregaon Park')).toBeInTheDocument()
+    })
+    expect(within(rankingSection).getByText('Bandra')).toBeInTheDocument()
+
+    // Verify OutletsPage requested /sales/filtered-outlets WITHOUT outlet=Bandra
+    const outletsCalls = fetchMock.mock.calls
+      .map(([u]) => new URL(u))
+      .filter((u) => u.pathname === '/sales/filtered-outlets')
+    expect(outletsCalls.length).toBeGreaterThan(0)
+    expect(outletsCalls[0].searchParams.get('outlet')).toBeNull()
+    expect(outletsCalls[0].searchParams.get('start_date')).toBeTruthy()
+    expect(outletsCalls[0].searchParams.get('end_date')).toBeTruthy()
+
+    // Navigate Outlets -> Reports -> AI Assistant -> Outlets -> Overview (filters persist)
+    fireEvent.click(screen.getByRole('button', { name: /Reports & Insights/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
+
+    fireEvent.click(screen.getByRole('button', { name: /AI Assistant/i }))
+    expect(screen.getByRole('heading', { name: /AI Assistant/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Outlets$/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Focused outlet')).toHaveValue('Bandra')
+
+    fireEvent.click(screen.getByRole('button', { name: /Overview/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
   })
 })

@@ -3,6 +3,7 @@ import Sidebar from './components/layout/Sidebar'
 import TopBar from './components/layout/TopBar'
 import AiAssistant from './components/assistant/AiAssistant'
 import ReportsPage from './components/reports/ReportsPage'
+import OutletsPage from './components/outlets/OutletsPage'
 import KpiGrid from './components/dashboard/KpiGrid'
 import RevenueTrendChart from './components/charts/RevenueTrendChart'
 import CategoryBreakdownChart from './components/charts/CategoryBreakdownChart'
@@ -319,6 +320,21 @@ function App() {
           loading={loading}
           errors={errors}
           onRetry={handleRetry}
+        />
+      ) : activeView === 'outlets' ? (
+        <OutletsPage
+          dateRange={dateRange}
+          onDateRangeChange={handleDateRangeChange}
+          selectedOutlet={selectedOutlet}
+          onOutletChange={handleOutletChange}
+          availableOutlets={datasetMeta.outlets}
+          dateBoundsReady={Boolean(datasetMeta.latestDate)}
+          onResetFilters={handleResetFilters}
+          startDate={resolvedFilterBounds.start_date}
+          endDate={resolvedFilterBounds.end_date}
+          trendPeriod={resolvedFilterBounds.trendPeriod}
+          dateRangeLabel={reportDateRangeLabel}
+          outletLabel={outletLabel}
         />
       ) : (
         <div className="app-main">
