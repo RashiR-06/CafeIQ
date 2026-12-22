@@ -4,6 +4,7 @@ import TopBar from './components/layout/TopBar'
 import AiAssistant from './components/assistant/AiAssistant'
 import ReportsPage from './components/reports/ReportsPage'
 import OutletsPage from './components/outlets/OutletsPage'
+import MenuItemsPage from './components/menu/MenuItemsPage'
 import KpiGrid from './components/dashboard/KpiGrid'
 import RevenueTrendChart from './components/charts/RevenueTrendChart'
 import CategoryBreakdownChart from './components/charts/CategoryBreakdownChart'
@@ -335,6 +336,23 @@ function App() {
           trendPeriod={resolvedFilterBounds.trendPeriod}
           dateRangeLabel={reportDateRangeLabel}
           outletLabel={outletLabel}
+        />
+      ) : activeView === 'menu' ? (
+        <MenuItemsPage
+          categories={dashboardData.categories}
+          items={dashboardData.items}
+          dateRange={dateRange}
+          onDateRangeChange={handleDateRangeChange}
+          selectedOutlet={selectedOutlet}
+          onOutletChange={handleOutletChange}
+          availableOutlets={datasetMeta.outlets}
+          dateBoundsReady={Boolean(datasetMeta.latestDate)}
+          onResetFilters={handleResetFilters}
+          dateRangeLabel={reportDateRangeLabel}
+          outletLabel={outletLabel}
+          loading={loading}
+          errors={errors.filter((err) => err.key === 'categories' || err.key === 'items')}
+          onRetry={handleRetry}
         />
       ) : (
         <div className="app-main">

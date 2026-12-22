@@ -397,4 +397,50 @@ describe('CaféIQ App Integration Journeys', () => {
     expect(screen.getByLabelText('Date range')).toHaveValue('30d')
     expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
   })
+
+  it('opens Menu & Items from sidebar using existing data without extra fetches and preserves shared filters across all views', async () => {
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getByText('₹14,870')).toBeInTheDocument()
+    })
+
+    // Set shared filters on Overview
+    fireEvent.change(screen.getByLabelText('Date range'), { target: { value: '30d' } })
+    fireEvent.change(screen.getByLabelText('Outlet'), { target: { value: 'Bandra' } })
+    await waitFor(() => {
+      expect(screen.getAllByText('₹8,300').length).toBeGreaterThan(0)
+    })
+
+    fetchMock.mockClear()
+
+    // Navigate Overview -> Menu & Items (reuses dashboardData with zero extra API requests)
+    fireEvent.click(screen.getByRole('button', { name: /Menu & Items/i }))
+    expect(screen.getByRole('heading', { name: 'Menu & Items', level: 1 })).toBeInTheDocument()
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
+    expect(screen.getByText('Cappuccino')).toBeInTheDocument()
+    expect(screen.getByText('Showing 2 of 2 items')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    // Navigate Menu & Items -> Reports -> Outlets -> AI Assistant -> Menu & Items -> Overview
+    fireEvent.click(screen.getByRole('button', { name: /Reports & Insights/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Outlets$/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Focused outlet')).toHaveValue('Bandra')
+
+    fireEvent.click(screen.getByRole('button', { name: /AI Assistant/i }))
+    expect(screen.getByRole('heading', { name: /AI Assistant/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Menu & Items/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
+
+    fireEvent.click(screen.getByRole('button', { name: /Overview/i }))
+    expect(screen.getByLabelText('Date range')).toHaveValue('30d')
+    expect(screen.getByLabelText('Outlet')).toHaveValue('Bandra')
+  })
 })
