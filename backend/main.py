@@ -1,15 +1,34 @@
 """FastAPI entry point for the CaféIQ backend."""
 
 from datetime import date
+import os
 from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from backend.data_loader import load_sales_data
 from backend.gemini_client import run_agent
+
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+
+def _parse_allowed_origins(raw_origins: str | None) -> list[str]:
+    """Parse comma-separated CORS origins, ignoring blanks and wildcard '*'."""
+    if not raw_origins:
+        return list(DEFAULT_ALLOWED_ORIGINS)
+    parsed = [
+        origin.strip().rstrip("/")
+        for origin in raw_origins.split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]
+    return parsed or list(DEFAULT_ALLOWED_ORIGINS)
+
 
 # Create the FastAPI application instance.
 # Uvicorn looks for this `app` object when starting the server (backend.main:app).
@@ -18,11 +37,8 @@ app = FastAPI(
     description="Sales intelligence backend API for CaféIQ.",
 )
 
-# Restrict CORS to the local React/Vite development origins.
-ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+# Allow configured production origins via CORS_ORIGINS, or local Vite origins in dev.
+ALLOWED_ORIGINS = _parse_allowed_origins(os.getenv("CORS_ORIGINS"))
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,7 +51,7 @@ app.add_middleware(
 class AgentRequest(BaseModel):
     """Request body for asking the CaféIQ AI assistant a question."""
 
-    prompt: str
+    prompt: str = Field(..., max_length=2000)
 
     @field_validator("prompt")
     @classmethod

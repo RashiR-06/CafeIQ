@@ -27,6 +27,51 @@ CaféIQ is a full-stack AI agent designed to automate sales data analysis and ge
 
 Frontend → Backend → AI Agent → Python Tools → Sales Data
 
+### Local Setup (Fresh Environment)
+
+**1. Backend (run from the project root)**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Create a `.env` file at the project root (already ignored by `.gitignore`):
+
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+# Optional: comma-separated allowed origins for production
+# CORS_ORIGINS=https://your-frontend.example.com
+```
+
+Start the FastAPI backend:
+
+```bash
+.venv/bin/uvicorn backend.main:app --reload
+```
+
+**2. Frontend**
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+**3. Running Tests**
+
+```bash
+# Backend (install pytest and httpx in .venv if needed)
+.venv/bin/python -m pytest -v backend/tests
+
+# Frontend
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
+
 ### Project Status
 
 🚧 Under development.

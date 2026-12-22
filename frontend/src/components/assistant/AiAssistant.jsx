@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askAgent } from '../../services/api'
+import MarkdownMessage from './MarkdownMessage'
 import './AiAssistant.css'
 
 const EXAMPLE_QUESTIONS = [
@@ -148,7 +149,11 @@ function AiAssistant({ messages, onMessagesChange }) {
                   <span className="chat-role-label">
                     {message.role === 'user' ? 'You' : 'CaféIQ'}
                   </span>
-                  <p className="chat-content">{message.content}</p>
+                  {message.role === 'assistant' ? (
+                    <MarkdownMessage content={message.content} />
+                  ) : (
+                    <p className="chat-content">{message.content}</p>
+                  )}
                 </div>
               </div>
             ))}

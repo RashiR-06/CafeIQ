@@ -215,6 +215,85 @@
   color: inherit;
 }
 
+/* Safe Markdown formatting inside assistant responses */
+.md-content {
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--color-text);
+  overflow-wrap: break-word;
+  word-break: break-word;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.md-heading {
+  color: var(--color-espresso);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  margin-top: var(--space-2);
+}
+
+.md-heading:first-child {
+  margin-top: 0;
+}
+
+.md-heading--lg {
+  font-size: 1rem;
+}
+
+.md-heading--sm {
+  font-size: 0.9375rem;
+  color: var(--color-coffee);
+}
+
+.md-paragraph {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.md-strong {
+  font-weight: 700;
+  color: var(--color-espresso);
+}
+
+.md-code {
+  font-family: var(--font-mono);
+  font-size: 0.8125em;
+  background-color: var(--color-bg);
+  color: var(--color-espresso);
+  border: 1px solid var(--color-border);
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+}
+
+.md-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-list--bullet {
+  list-style-type: disc;
+}
+
+.md-list--numbered {
+  list-style-type: decimal;
+}
+
+.md-list-item {
+  padding-left: 2px;
+  color: var(--color-text);
+}
+
+.md-rule {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-1) 0;
+}
+
 /* Typing indicator */
 .chat-bubble--typing {
   flex-direction: row;

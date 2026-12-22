@@ -3,21 +3,45 @@
 from datetime import date
 
 
-def resolve_period(period: str) -> tuple[date, date]:
-    """Convert a named period into an actual date range."""
+def _get_latest_dataset_date() -> date | None:
+    """Return the latest valid sales date in the cleaned dataset, or None if empty."""
+    import pandas as pd
 
-    today = date.today()
+    from backend.main import _load_sales_or_500
+
+    all_sales = _load_sales_or_500()
+    if all_sales.empty or "date" not in all_sales.columns:
+        return None
+
+    parsed_dates = pd.to_datetime(all_sales["date"], errors="coerce").dropna()
+    if parsed_dates.empty:
+        return None
+
+    return parsed_dates.max().date()
+
+
+def resolve_period(period: str, reference_date: date | None = None) -> tuple[date, date]:
+    """Convert a named period into an inclusive ``(start_date, end_date)`` range.
+
+    ``"last month"`` is anchored to the latest calendar month available in the
+    sales dataset (or ``reference_date`` when provided) rather than the system
+    clock, so relative queries remain accurate after the dataset's final date.
+    """
     period = period.strip().lower()
 
     if period == "last month":
-        first_day = today.replace(day=1)
+        anchor = reference_date if reference_date is not None else _get_latest_dataset_date()
+        if anchor is None:
+            raise ValueError(
+                "Cannot resolve 'last month' because no sales dates are available."
+            )
 
-        last_day_of_previous_month = first_day.fromordinal(
-            first_day.toordinal() - 1
-        )
-
-        start_date = last_day_of_previous_month.replace(day=1)
-        end_date = last_day_of_previous_month
+        start_date = anchor.replace(day=1)
+        if anchor.month == 12:
+            next_month = anchor.replace(year=anchor.year + 1, month=1, day=1)
+        else:
+            next_month = anchor.replace(month=anchor.month + 1, day=1)
+        end_date = date.fromordinal(next_month.toordinal() - 1)
 
         return start_date, end_date
 
@@ -28,6 +52,7 @@ def get_outlet_revenue(outlet: str, period: str) -> dict:
     """Calculate revenue for a valid outlet during a specified period."""
 
     from fastapi import HTTPException
+    import pandas as pd
 
     from backend.main import _get_filtered_sales_data, _load_sales_or_500
 
@@ -51,8 +76,15 @@ def get_outlet_revenue(outlet: str, period: str) -> dict:
             "available_outlets": sorted(valid_outlets),
         }
 
+    parsed_dates = (
+        pd.to_datetime(all_sales["date"], errors="coerce").dropna()
+        if not all_sales.empty and "date" in all_sales.columns
+        else pd.Series(dtype="datetime64[ns]")
+    )
+    latest_date = parsed_dates.max().date() if not parsed_dates.empty else None
+
     try:
-        start_date, end_date = resolve_period(period)
+        start_date, end_date = resolve_period(period, reference_date=latest_date)
     except ValueError as exc:
         return {
             "error": str(exc),
@@ -83,12 +115,21 @@ def _resolve_optional_period(
     period: str | None,
 ) -> tuple[date | None, date | None, str, dict | None]:
     """Resolve an optional named period, returning an error dict if unsupported."""
+    from fastapi import HTTPException
+
     if period is None or not period.strip():
         return None, None, "all time", None
 
     cleaned_period = period.strip()
     try:
         start_date, end_date = resolve_period(cleaned_period)
+    except HTTPException as exc:
+        return (
+            None,
+            None,
+            cleaned_period,
+            {"error": str(exc.detail) if exc.detail else "Sales dataset is unavailable."},
+        )
     except ValueError as exc:
         return (
             None,
