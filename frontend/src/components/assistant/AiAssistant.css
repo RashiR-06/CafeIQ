@@ -288,6 +288,21 @@
   color: var(--color-text);
 }
 
+.md-list-children {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-list--bullet .md-list--bullet {
+  list-style-type: circle;
+}
+
+.md-list--numbered .md-list--numbered {
+  list-style-type: lower-alpha;
+}
+
 .md-rule {
   border: 0;
   border-top: 1px solid var(--color-border);

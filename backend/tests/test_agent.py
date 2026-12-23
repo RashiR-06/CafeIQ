@@ -148,6 +148,9 @@ def test_agent_tools_registration_and_instruction_rules():
     si = " ".join(gc.SYSTEM_INSTRUCTION.split())
     assert "NEVER claim that two products are frequently purchased together" in si
     assert "discount % = ((combined individual price - proposed combo price) / combined individual price) * 100" in si
+    assert "Always evaluate arithmetic and discount calculations" in si
+    assert "Indian numbering system" in si
+    assert "12,34,567" in si
 
 
 def test_multi_tool_single_turn_and_multi_round_loop(use_sample_data):
